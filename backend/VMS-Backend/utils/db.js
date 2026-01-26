@@ -1,17 +1,19 @@
 // db.js
 import pkg from "pg";
+import dotenv from "dotenv";
+
+dotenv.config(); 
 const { Pool } = pkg;
 
 export const db = new Pool({
-  user: "neondb_owner",
-  password: "npg_TEjWvUzsb1w0",
-  host: "ep-lucky-pine-a4m7932k-pooler.us-east-1.aws.neon.tech",
-  port: 5432,
-  database: "neondb",
-  ssl: {
-    require: true,
-    rejectUnauthorized: false,
-  },
+  user: process.env.DB_USER,
+  password: process.env.DB_PASSWORD,
+  host: process.env.DB_HOST,
+  port: Number(process.env.DB_PORT),
+  database: process.env.DB_NAME,
+  ssl: process.env.DB_SSL === "true"
+    ? { require: true, rejectUnauthorized: false }
+    : false,
   max: 20,
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 5000,

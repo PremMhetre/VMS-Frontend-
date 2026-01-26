@@ -7,6 +7,7 @@ import jwt from "jsonwebtoken";
 import { db } from "./utils/db.js";
 import { generateToken } from "./utils/auth.js";
 import authMiddleware from "./middleware/authMiddleware.js";
+import { transporter } from "./utils/mailer.js";
 
 dotenv.config();
 
@@ -761,41 +762,53 @@ app.post("/request-password-reset", async (req, res) => {
   const { email } = req.body;
 
   try {
-    // check user
+    // 1️⃣ Check user
     const user = await db.query(
       `SELECT * FROM users WHERE email = $1 AND status = 'approved'`,
       [email]
     );
 
     if (user.rows.length === 0) {
-      return res.status(404).json({ message: "User not found or not approved" });
+      return res
+        .status(404)
+        .json({ message: "User not found or not approved" });
     }
 
+    // 2️⃣ Generate OTP
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
-    const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 min
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
+    // 3️⃣ Remove old OTPs
+    await db.query(
+      `DELETE FROM password_reset_otps WHERE email = $1`,
+      [email]
+    );
+
+    // 4️⃣ Save OTP
     await db.query(
       `INSERT INTO password_reset_otps (email, otp, expires_at)
        VALUES ($1, $2, $3)`,
       [email, otp, expiresAt]
     );
 
-    // // send email
-    // const transporter = nodemailer.createTransport({
-    //   service: "gmail",
-    //   auth: {
-    //     user: process.env.MAIL_USER,
-    //     pass: process.env.MAIL_PASS,
-    //   },
-    // });
+    // 5️⃣ Send Email
+    await transporter.sendMail({
+      from: `"Support Team" <${process.env.EMAIL_USER}>`,
+      to: email,
+      subject: "Password Reset OTP",
+      html: `
+        <div style="font-family: Arial; padding: 10px;">
+          <h2>Password Reset Request</h2>
+          <p>Your OTP is:</p>
+          <h1 style="letter-spacing: 3px;">${otp}</h1>
+          <p>This OTP is valid for <b>10 minutes</b>.</p>
+          <p>If you didn’t request this, ignore this email.</p>
+        </div>
+      `,
+    });
 
-    // await transporter.sendMail({
-    //   to: email,
-    //   subject: "Password Reset OTP",
-    //   text: `Your OTP is ${otp}. Valid for 10 minutes.`,
-    // });
+    res.json({ message: "OTP sent successfully" });
 
-    res.json({ message: "OTP sent to email" });
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Server error" });
