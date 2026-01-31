@@ -12,7 +12,11 @@ import {
   Alert,
   CircularProgress,
   Paper,
+  InputAdornment,
 } from "@mui/material";
+import MailOutline from "@mui/icons-material/MailOutline";
+import LockOutlined from "@mui/icons-material/LockOutlined";
+import VpnKeyOutlined from "@mui/icons-material/VpnKeyOutlined";
 
 const API_URL = import.meta.env.VITE_BACKEND_API_URL || "http://localhost:3000";
 
@@ -88,7 +92,7 @@ const PasswordReset = () => {
 
       setAlert({ type: "success", message: "Password reset successful" });
       setTimeout(() => {
-        window.location.href = "/login";
+        window.location.href = "/";
       }, 2000);
     } catch (err) {
       setAlert({
@@ -101,13 +105,72 @@ const PasswordReset = () => {
   };
 
   return (
-    <Container maxWidth="sm">
-      <Paper elevation={4} sx={{ p: 4, mt: 8, borderRadius: 3 }}>
-        <Typography variant="h5" fontWeight="bold" gutterBottom>
-          Reset Password
-        </Typography>
+    <Container 
+      maxWidth="md"
+      sx={{
+        minHeight: "100vh",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        background: "linear-gradient(135deg, #0d9488 0%, #14b8a6 100%)",
+      }}
+    >
+      <Paper 
+        elevation={10} 
+        sx={{ 
+          p: 5, 
+          borderRadius: 3,
+          width: "100%",
+          maxWidth: 550,
+        }}
+      >
+        <Box textAlign="center" mb={4}>
+          <LockOutlined 
+            sx={{ 
+              fontSize: 56, 
+              color: "#0d9488",
+              mb: 2,
+            }} 
+          />
+          <Typography 
+            variant="h4" 
+            fontWeight="bold"
+            sx={{ 
+              color: "#0f172a",
+              mb: 1,
+            }}
+          >
+            Reset Password
+          </Typography>
+          <Typography 
+            variant="body2" 
+            sx={{ 
+              color: "#64748b",
+            }}
+          >
+            Visitor Management System
+          </Typography>
+        </Box>
 
-        <Stepper activeStep={step} alternativeLabel sx={{ mb: 3 }}>
+        <Stepper 
+          activeStep={step} 
+          alternativeLabel 
+          sx={{ 
+            mb: 4,
+            "& .MuiStepLabel-root .Mui-completed": {
+              color: "#0d9488",
+            },
+            "& .MuiStepLabel-root .Mui-active": {
+              color: "#0d9488",
+            },
+            "& .MuiStepIcon-root.Mui-completed": {
+              color: "#0d9488",
+            },
+            "& .MuiStepIcon-root.Mui-active": {
+              color: "#0d9488",
+            },
+          }}
+        >
           {steps.map((label) => (
             <Step key={label}>
               <StepLabel>{label}</StepLabel>
@@ -115,7 +178,17 @@ const PasswordReset = () => {
           ))}
         </Stepper>
 
-        {alert && <Alert severity={alert.type} sx={{ mb: 2 }}>{alert.message}</Alert>}
+        {alert && (
+          <Alert 
+            severity={alert.type} 
+            sx={{ 
+              mb: 3,
+              borderRadius: 2,
+            }}
+          >
+            {alert.message}
+          </Alert>
+        )}
 
         {/* STEP 1 */}
         {step === 0 && (
@@ -126,14 +199,44 @@ const PasswordReset = () => {
               margin="normal"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              sx={{
+                "& .MuiOutlinedInput-root": {
+                  borderRadius: 2,
+                  "&.Mui-focused fieldset": {
+                    borderColor: "#0d9488",
+                  },
+                },
+                "& .MuiInputLabel-root.Mui-focused": {
+                  color: "#0d9488",
+                },
+              }}
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <MailOutline sx={{ color: "#0d9488" }} />
+                  </InputAdornment>
+                ),
+              }}
             />
             <Button
               fullWidth
               variant="contained"
               onClick={handleRequestOtp}
               disabled={loading}
+              sx={{
+                mt: 2,
+                py: 1.5,
+                borderRadius: 2,
+                backgroundColor: "#0d9488",
+                fontSize: "1rem",
+                fontWeight: 600,
+                textTransform: "none",
+                "&:hover": {
+                  backgroundColor: "#0f766e",
+                },
+              }}
             >
-              {loading ? <CircularProgress size={24} /> : "Send OTP"}
+              {loading ? <CircularProgress size={24} sx={{ color: "white" }} /> : "Send OTP"}
             </Button>
           </Box>
         )}
@@ -147,14 +250,44 @@ const PasswordReset = () => {
               margin="normal"
               value={otp}
               onChange={(e) => setOtp(e.target.value)}
+              sx={{
+                "& .MuiOutlinedInput-root": {
+                  borderRadius: 2,
+                  "&.Mui-focused fieldset": {
+                    borderColor: "#0d9488",
+                  },
+                },
+                "& .MuiInputLabel-root.Mui-focused": {
+                  color: "#0d9488",
+                },
+              }}
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <VpnKeyOutlined sx={{ color: "#0d9488" }} />
+                  </InputAdornment>
+                ),
+              }}
             />
             <Button
               fullWidth
               variant="contained"
               onClick={handleVerifyOtp}
               disabled={loading}
+              sx={{
+                mt: 2,
+                py: 1.5,
+                borderRadius: 2,
+                backgroundColor: "#0d9488",
+                fontSize: "1rem",
+                fontWeight: 600,
+                textTransform: "none",
+                "&:hover": {
+                  backgroundColor: "#0f766e",
+                },
+              }}
             >
-              {loading ? <CircularProgress size={24} /> : "Verify OTP"}
+              {loading ? <CircularProgress size={24} sx={{ color: "white" }} /> : "Verify OTP"}
             </Button>
           </Box>
         )}
@@ -169,6 +302,24 @@ const PasswordReset = () => {
               margin="normal"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
+              sx={{
+                "& .MuiOutlinedInput-root": {
+                  borderRadius: 2,
+                  "&.Mui-focused fieldset": {
+                    borderColor: "#0d9488",
+                  },
+                },
+                "& .MuiInputLabel-root.Mui-focused": {
+                  color: "#0d9488",
+                },
+              }}
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <LockOutlined sx={{ color: "#0d9488" }} />
+                  </InputAdornment>
+                ),
+              }}
             />
             <TextField
               label="Confirm Password"
@@ -177,14 +328,44 @@ const PasswordReset = () => {
               margin="normal"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
+              sx={{
+                "& .MuiOutlinedInput-root": {
+                  borderRadius: 2,
+                  "&.Mui-focused fieldset": {
+                    borderColor: "#0d9488",
+                  },
+                },
+                "& .MuiInputLabel-root.Mui-focused": {
+                  color: "#0d9488",
+                },
+              }}
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <LockOutlined sx={{ color: "#0d9488" }} />
+                  </InputAdornment>
+                ),
+              }}
             />
             <Button
               fullWidth
               variant="contained"
               onClick={handleResetPassword}
               disabled={loading}
+              sx={{
+                mt: 2,
+                py: 1.5,
+                borderRadius: 2,
+                backgroundColor: "#0d9488",
+                fontSize: "1rem",
+                fontWeight: 600,
+                textTransform: "none",
+                "&:hover": {
+                  backgroundColor: "#0f766e",
+                },
+              }}
             >
-              {loading ? <CircularProgress size={24} /> : "Reset Password"}
+              {loading ? <CircularProgress size={24} sx={{ color: "white" }} /> : "Reset Password"}
             </Button>
           </Box>
         )}

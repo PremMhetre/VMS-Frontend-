@@ -114,19 +114,54 @@ const Login = () => {
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        backgroundColor: "#f8fafc",
+        background: "linear-gradient(135deg, #0d9488 0%, #14b8a6 100%)",
       }}
     >
-      <Paper elevation={10} sx={{ p: 4, borderRadius: 3, width: "100%" }}>
-        <Box textAlign="center" mb={3}>
-          <VpnKeyOutlined sx={{ fontSize: 48 }} />
-          <Typography variant="h5" fontWeight="bold">
-            Login
+      <Paper 
+        elevation={10} 
+        sx={{ 
+          p: 5, 
+          borderRadius: 3, 
+          width: "100%",
+          maxWidth: 450,
+        }}
+      >
+        <Box textAlign="center" mb={4}>
+          <VpnKeyOutlined 
+            sx={{ 
+              fontSize: 56, 
+              color: "#0d9488",
+              mb: 2,
+            }} 
+          />
+          <Typography 
+            variant="h4" 
+            fontWeight="bold"
+            sx={{ 
+              color: "#0f172a",
+              mb: 1,
+            }}
+          >
+            Welcome to VMS
+          </Typography>
+          <Typography 
+            variant="body2" 
+            sx={{ 
+              color: "#64748b",
+            }}
+          >
+            Visitor Management System
           </Typography>
         </Box>
 
         {alert && (
-          <Alert severity={alert.type} sx={{ mb: 2 }}>
+          <Alert 
+            severity={alert.type} 
+            sx={{ 
+              mb: 3,
+              borderRadius: 2,
+            }}
+          >
             {alert.message}
           </Alert>
         )}
@@ -138,10 +173,21 @@ const Login = () => {
               label="Email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              sx={{
+                "& .MuiOutlinedInput-root": {
+                  borderRadius: 2,
+                  "&.Mui-focused fieldset": {
+                    borderColor: "#0d9488",
+                  },
+                },
+                "& .MuiInputLabel-root.Mui-focused": {
+                  color: "#0d9488",
+                },
+              }}
               InputProps={{
                 startAdornment: (
                   <InputAdornment position="start">
-                    <MailOutline />
+                    <MailOutline sx={{ color: "#0d9488" }} />
                   </InputAdornment>
                 ),
               }}
@@ -149,29 +195,43 @@ const Login = () => {
 
             <Button
               fullWidth
-              sx={{ mt: 3 }}
+              sx={{ 
+                mt: 3,
+                py: 1.5,
+                borderRadius: 2,
+                backgroundColor: "#0d9488",
+                fontSize: "1rem",
+                fontWeight: 600,
+                textTransform: "none",
+                "&:hover": {
+                  backgroundColor: "#0f766e",
+                },
+              }}
               variant="contained"
               onClick={handleCheckUser}
               disabled={loading}
             >
-              {loading ? <CircularProgress size={22} /> : "Continue"}
+              {loading ? <CircularProgress size={24} sx={{ color: "white" }} /> : "Continue"}
             </Button>
           </>
         ) : (
           <>
             <Box
               sx={{
-                mb: 2,
-                p: 1.5,
-                background: "#e0f2fe",
+                mb: 3,
+                p: 2,
+                background: "#d1fae5",
                 borderRadius: 2,
                 display: "flex",
-                gap: 1,
+                gap: 1.5,
                 alignItems: "center",
+                border: "1px solid #10b981",
               }}
             >
-              <CheckCircleOutline />
-              <Typography>{email}</Typography>
+              <CheckCircleOutline sx={{ color: "#059669" }} />
+              <Typography sx={{ color: "#065f46", fontWeight: 500 }}>
+                {email}
+              </Typography>
             </Box>
 
             <TextField
@@ -180,10 +240,21 @@ const Login = () => {
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              sx={{
+                "& .MuiOutlinedInput-root": {
+                  borderRadius: 2,
+                  "&.Mui-focused fieldset": {
+                    borderColor: "#0d9488",
+                  },
+                },
+                "& .MuiInputLabel-root.Mui-focused": {
+                  color: "#0d9488",
+                },
+              }}
               InputProps={{
                 startAdornment: (
                   <InputAdornment position="start">
-                    <LockOutlined />
+                    <LockOutlined sx={{ color: "#0d9488" }} />
                   </InputAdornment>
                 ),
               }}
@@ -191,12 +262,23 @@ const Login = () => {
 
             <Button
               fullWidth
-              sx={{ mt: 3 }}
+              sx={{ 
+                mt: 3,
+                py: 1.5,
+                borderRadius: 2,
+                backgroundColor: "#0d9488",
+                fontSize: "1rem",
+                fontWeight: 600,
+                textTransform: "none",
+                "&:hover": {
+                  backgroundColor: "#0f766e",
+                },
+              }}
               variant="contained"
               onClick={handleVerifyPassword}
               disabled={loading}
             >
-              {loading ? <CircularProgress size={22} /> : "Login"}
+              {loading ? <CircularProgress size={24} sx={{ color: "white" }} /> : "Login"}
             </Button>
 
             {/* 👇 FORGOT PASSWORD (only when wrong password) */}
@@ -205,9 +287,12 @@ const Login = () => {
                 sx={{
                   mt: 2,
                   textAlign: "right",
-                  color: "primary.main",
+                  color: "#0d9488",
                   cursor: "pointer",
                   fontWeight: 500,
+                  "&:hover": {
+                    textDecoration: "underline",
+                  },
                 }}
                 onClick={() =>
                   navigate("/change/password", {

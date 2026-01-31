@@ -492,7 +492,7 @@ app.get("/visitors/pending", authMiddleware, async (req, res) => {
     }
 
     // ensure only security manager (sm) can access
-    if (req.user.role !== "sm") {
+    if (req.user.role !== "sm" ) {
       return res.status(403).json({ success: false, message: "Access denied" });
     }
 
@@ -512,7 +512,9 @@ app.get("/visitors/pending", authMiddleware, async (req, res) => {
       count: result.rows.length,
       data: result.rows,
     });
-  } catch (error) {
+
+  } 
+  catch (error) {
     console.error("❌ Error fetching pending visitors:", error);
     return res.status(500).json({ success: false, message: "Server error" });
   }
