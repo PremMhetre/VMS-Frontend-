@@ -340,19 +340,18 @@ app.post("/visitor/register", async (req, res) => {
 
 app.post("/he/create-meeting", authMiddleware, async (req, res) => {
   try {
-    // Allow only users with role "he"
+    // Role check
     if (req.user.role !== "he") {
       return res.status(403).json({ message: "Access denied" });
     }
 
     const { visitor_email, scheduled_date, scheduled_time, purpose } = req.body;
 
-    // Validate input
     if (!visitor_email || !scheduled_date || !purpose) {
       return res.status(400).json({ message: "Missing required fields" });
     }
 
-    // 1️⃣ Check if visitor exists
+    // 1️⃣ Check visitor
     let visitorResult = await db.query(
       "SELECT visitor_id FROM visitors WHERE email = $1",
       [visitor_email]
@@ -361,24 +360,22 @@ app.post("/he/create-meeting", authMiddleware, async (req, res) => {
     let visitorId;
 
     if (visitorResult.rows.length > 0) {
-      // Visitor exists
       visitorId = visitorResult.rows[0].visitor_id;
 
-      // 2️⃣ Check if visitor already has an active/pending meeting with this host
       const meetingCheck = await db.query(
         `SELECT meeting_id FROM meetings 
          WHERE host_id = $1 AND visitor_id = $2 
          AND status IN ('pending', 'registered')`,
-        [req.user.user_id, visitorId]
+        [req.user.id, visitorId]
       );
 
       if (meetingCheck.rows.length > 0) {
         return res.status(409).json({ message: "Visitor already invited" });
       }
     } else {
-      // 3️⃣ Create visitor (only email known)
       const insertVisitor = await db.query(
-        `INSERT INTO visitors (name, email, phone, visitor_type, company_name, id_proof_type, id_proof_number)
+        `INSERT INTO visitors 
+         (name, email, phone, visitor_type, company_name, id_proof_type, id_proof_number)
          VALUES ('Unknown', $1, NULL, 'unknown', NULL, NULL, NULL)
          RETURNING visitor_id`,
         [visitor_email]
@@ -386,27 +383,62 @@ app.post("/he/create-meeting", authMiddleware, async (req, res) => {
       visitorId = insertVisitor.rows[0].visitor_id;
     }
 
-    // 4️⃣ Create new meeting entry
+    // 2️⃣ Create meeting
     const insertMeeting = await db.query(
       `INSERT INTO meetings 
-        (host_id, visitor_id, scheduled_date, scheduled_time, purpose, status)
-       VALUES 
-        ($1, $2, $3, $4, $5, 'pending')
+       (host_id, visitor_id, scheduled_date, scheduled_time, purpose, status)
+       VALUES ($1, $2, $3, $4, $5, 'pending')
        RETURNING meeting_id`,
       [req.user.id, visitorId, scheduled_date, scheduled_time, purpose]
     );
 
+    const meetingId = insertMeeting.rows[0].meeting_id;
+
+    // 3️⃣ Send email to visitor
+    const visitorFormLink = `${process.env.FRONTEND_URL}/vrf`;
+
+    await transporter.sendMail({
+      from: `"Visitor Management System" <${process.env.EMAIL_USER}>`,
+      to: visitor_email,
+      subject: "Meeting Invitation – Please Complete Your Details",
+      html: `
+        <div style="font-family: Arial; padding: 15px;">
+          <h2>You have been invited for a meeting</h2>
+
+          <p><b>Date:</b> ${scheduled_date}</p>
+          <p><b>Time:</b> ${scheduled_time || "To be confirmed"}</p>
+          <p><b>Purpose:</b> ${purpose}</p>
+
+          <p>Please complete your visitor information using the link below:</p>
+
+          <a href="${visitorFormLink}"
+             style="display:inline-block;padding:10px 15px;
+             background:#007bff;color:#fff;text-decoration:none;
+             border-radius:5px;">
+            Complete Visitor Details
+          </a>
+
+          <p style="margin-top:15px;">
+            This information is required to confirm your visit.
+          </p>
+
+          <p>If you did not expect this email, you can safely ignore it.</p>
+        </div>
+      `,
+    });
+
     res.status(201).json({
-      message: "Meeting created successfully",
-      meeting_id: insertMeeting.rows[0].meeting_id,
+      message: "Meeting created & email sent to visitor",
+      meeting_id: meetingId,
       visitor_id: visitorId,
     });
 
   } catch (error) {
     console.error("Error creating meeting:", error);
-    res.status(500).json({ message: "Internal Server Error", error: error.message });
+    res.status(500).json({ message: "Internal Server Error" });
   }
 });
+
 
 // ✅ GET /he/meetings-status
 app.get("/he/meetings-status", authMiddleware, async (req, res) => {
