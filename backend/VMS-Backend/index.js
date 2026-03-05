@@ -221,6 +221,10 @@ app.post("/visitor/register", async (req, res) => {
       otherCategory,
       electronics = [],
       otherElectronics,
+
+      // ✅ NEW FIELDS FROM FRONTEND
+      idProofImage,
+      gadgets = [],
     } = req.body;
 
     if (!email) {
@@ -237,19 +241,24 @@ app.post("/visitor/register", async (req, res) => {
       return res.status(403).json({ message: "You are not invited" });
     }
 
-    // ✅ Validation
     if (!name || !mobile) {
       return res.status(400).json({ message: "Missing required fields" });
     }
 
-    const visitDateValue = visitDate || new Date().toISOString().split("T")[0];
+    const visitDateValue =
+      visitDate || new Date().toISOString().split("T")[0];
+
     const finalCompanyName = companyName || collegeName || "N/A";
 
     // ✅ Find or insert visitor category
     let categoryId;
+
+    const categoryName =
+      visitorCategory === "other" ? otherCategory : visitorCategory;
+
     const catResult = await db.query(
       "SELECT category_id FROM visitor_categories WHERE category_name = $1",
-      [visitorCategory === "other" ? otherCategory : visitorCategory]
+      [categoryName]
     );
 
     if (catResult.rows.length > 0) {
@@ -257,12 +266,12 @@ app.post("/visitor/register", async (req, res) => {
     } else {
       const insertCat = await db.query(
         "INSERT INTO visitor_categories (category_name) VALUES ($1) RETURNING category_id",
-        [visitorCategory === "other" ? otherCategory : visitorCategory]
+        [categoryName]
       );
       categoryId = insertCat.rows[0].category_id;
     }
 
-    // ✅ Update visitor info instead of inserting new
+    // ✅ UPDATE VISITOR WITH NEW FIELDS
     const updateVisitor = await db.query(
       `
       UPDATE visitors 
@@ -273,8 +282,10 @@ app.post("/visitor/register", async (req, res) => {
         category_id = $4,
         company_name = $5,
         id_proof_type = $6,
-        id_proof_number = $7
-      WHERE email = $8
+        id_proof_number = $7,
+        id_proof_image = $8,
+        gadgets = $9
+      WHERE email = $10
       RETURNING visitor_id;
       `,
       [
@@ -285,6 +296,11 @@ app.post("/visitor/register", async (req, res) => {
         finalCompanyName,
         idProofType,
         idProofNumber,
+        idProofImage || null,
+
+        // ✅ Important: Postgres TEXT[] expects array
+        gadgets.length ? gadgets : null,
+
         email,
       ]
     );
@@ -292,15 +308,17 @@ app.post("/visitor/register", async (req, res) => {
     const visitor_id = updateVisitor.rows[0].visitor_id;
 
     // ✅ Create or update meeting entry
-    const purposeValue = purposeOfVisit === "other" ? otherPurpose : purposeOfVisit;
+    const purposeValue =
+      purposeOfVisit === "other" ? otherPurpose : purposeOfVisit;
+
     const existingMeeting = await db.query(
       "SELECT meeting_id FROM meetings WHERE visitor_id = $1",
       [visitor_id]
     );
 
     let meeting_id;
+
     if (existingMeeting.rows.length > 0) {
-      // Update existing meeting
       const updateMeeting = await db.query(
         `
         UPDATE meetings
@@ -310,9 +328,9 @@ app.post("/visitor/register", async (req, res) => {
         `,
         [visitDateValue, purposeValue, visitor_id]
       );
+
       meeting_id = updateMeeting.rows[0].meeting_id;
     } else {
-      // Insert new meeting record if not found
       const newMeeting = await db.query(
         `
         INSERT INTO meetings (visitor_id, scheduled_date, purpose, status)
@@ -321,6 +339,7 @@ app.post("/visitor/register", async (req, res) => {
         `,
         [visitor_id, visitDateValue, purposeValue]
       );
+
       meeting_id = newMeeting.rows[0].meeting_id;
     }
 
@@ -331,27 +350,31 @@ app.post("/visitor/register", async (req, res) => {
     });
   } catch (error) {
     console.error("Error updating visitor:", error);
-    res
-      .status(500)
-      .json({ message: "Internal Server Error", error: error.message });
+    res.status(500).json({
+      message: "Internal Server Error",
+      error: error.message,
+    });
   }
 });
 
 
 app.post("/he/create-meeting", authMiddleware, async (req, res) => {
   try {
-    // Role check
+    // ✅ Allow only HE role
     if (req.user.role !== "he") {
       return res.status(403).json({ message: "Access denied" });
     }
 
     const { visitor_email, scheduled_date, scheduled_time, purpose } = req.body;
 
+    // ✅ Validation
     if (!visitor_email || !scheduled_date || !purpose) {
       return res.status(400).json({ message: "Missing required fields" });
     }
 
-    // 1️⃣ Check visitor
+    // ------------------------------------------------
+    // 1️⃣ Check if visitor exists
+    // ------------------------------------------------
     let visitorResult = await db.query(
       "SELECT visitor_id FROM visitors WHERE email = $1",
       [visitor_email]
@@ -362,10 +385,11 @@ app.post("/he/create-meeting", authMiddleware, async (req, res) => {
     if (visitorResult.rows.length > 0) {
       visitorId = visitorResult.rows[0].visitor_id;
 
+      // Check existing active meeting
       const meetingCheck = await db.query(
         `SELECT meeting_id FROM meetings 
          WHERE host_id = $1 AND visitor_id = $2 
-         AND status IN ('pending', 'registered')`,
+         AND status IN ('pending','registered')`,
         [req.user.id, visitorId]
       );
 
@@ -373,69 +397,120 @@ app.post("/he/create-meeting", authMiddleware, async (req, res) => {
         return res.status(409).json({ message: "Visitor already invited" });
       }
     } else {
+      // Create new visitor
       const insertVisitor = await db.query(
-        `INSERT INTO visitors 
-         (name, email, phone, visitor_type, company_name, id_proof_type, id_proof_number)
-         VALUES ('Unknown', $1, NULL, 'unknown', NULL, NULL, NULL)
-         RETURNING visitor_id`,
+        `INSERT INTO visitors
+        (name, email, phone, visitor_type, company_name, id_proof_type, id_proof_number)
+        VALUES ('Unknown', $1, NULL, 'unknown', NULL, NULL, NULL)
+        RETURNING visitor_id`,
         [visitor_email]
       );
+
       visitorId = insertVisitor.rows[0].visitor_id;
     }
 
+    // ------------------------------------------------
     // 2️⃣ Create meeting
+    // ------------------------------------------------
     const insertMeeting = await db.query(
-      `INSERT INTO meetings 
-       (host_id, visitor_id, scheduled_date, scheduled_time, purpose, status)
-       VALUES ($1, $2, $3, $4, $5, 'pending')
-       RETURNING meeting_id`,
+      `INSERT INTO meetings
+      (host_id, visitor_id, scheduled_date, scheduled_time, purpose, status)
+      VALUES ($1,$2,$3,$4,$5,'pending')
+      RETURNING meeting_id`,
       [req.user.id, visitorId, scheduled_date, scheduled_time, purpose]
     );
 
     const meetingId = insertMeeting.rows[0].meeting_id;
 
-    // 3️⃣ Send email to visitor
-    const visitorFormLink = `${process.env.FRONTEND_URL}/vrf`;
+    // ------------------------------------------------
+    // 3️⃣ Prepare Email Content (HE FORMAT)
+    // ------------------------------------------------
+    const hostName = req.user.name || "Host";
+    const department = req.user.department || "Department";
 
+    const visitorFormLink = `${process.env.FRONTEND_URL}/vrf?meeting_id=${meetingId}`;
+
+    // ------------------------------------------------
+    // 4️⃣ Send Email
+    // ------------------------------------------------
     await transporter.sendMail({
       from: `"Visitor Management System" <${process.env.EMAIL_USER}>`,
       to: visitor_email,
-      subject: "Meeting Invitation – Please Complete Your Details",
+      subject: "Submission of details for security pass – upcoming official meeting",
+
       html: `
-        <div style="font-family: Arial; padding: 15px;">
-          <h2>You have been invited for a meeting</h2>
+      <div style="font-family: Arial; line-height:1.6; color:#222;">
+        
+        <p><b>Subject – Submission of details for security pass – upcoming official meeting</b></p>
 
-          <p><b>Date:</b> ${scheduled_date}</p>
-          <p><b>Time:</b> ${scheduled_time || "To be confirmed"}</p>
-          <p><b>Purpose:</b> ${purpose}</p>
+        <p>
+        This is to inform you that an official meeting has been scheduled with 
+        Mr. <b>${hostName}</b> from the <b>${department}</b> 
+        on <b>${scheduled_date}</b> Time (<b>${scheduled_time || "TBD"}</b>).
+        </p>
 
-          <p>Please complete your visitor information using the link below:</p>
+        <p>
+        You are requested to fill in the required details in the form through the link below 
+        and submit it to us for processing the security pass.
+        </p>
 
+        <p>
           <a href="${visitorFormLink}"
-             style="display:inline-block;padding:10px 15px;
-             background:#007bff;color:#fff;text-decoration:none;
-             border-radius:5px;">
-            Complete Visitor Details
+            style="display:inline-block;padding:10px 15px;
+            background:#007bff;color:#fff;text-decoration:none;border-radius:5px;">
+            Visitor Registration Form
           </a>
+        </p>
 
-          <p style="margin-top:15px;">
-            This information is required to confirm your visit.
-          </p>
+        <p>Thank you and regards,<br/>
+        Mr. ${hostName}<br/>
+        ${department}</p>
 
-          <p>If you did not expect this email, you can safely ignore it.</p>
-        </div>
+        <hr/>
+
+        <p><b>SM-Visitor & HE (Notification)</b></p>
+
+        <p><b>Subject – Confirmation of official meeting details</b></p>
+
+        <p>
+        This is to inform you that an official meeting has been scheduled with 
+        Mr. <b>${hostName}</b> from the <b>${department}</b> 
+        on <b>${scheduled_date}</b> Time (<b>${scheduled_time || "TBD"}</b>) 
+        has been confirmed. Please carry the identity card mentioned in the visitor form 
+        for easy validation.
+        </p>
+
+        <p>
+        With Regards,<br/>
+        Process admin / Security in charge
+        </p>
+
+        <p>
+        *************<br/><br/>
+        Thank you and regards,<br/>
+        Mr. ${hostName}<br/>
+        ${department}
+        </p>
+
+      </div>
       `,
     });
 
+    // ------------------------------------------------
+    // 5️⃣ Response
+    // ------------------------------------------------
     res.status(201).json({
-      message: "Meeting created & email sent to visitor",
+      message: "Meeting created & email sent successfully",
       meeting_id: meetingId,
       visitor_id: visitorId,
     });
 
   } catch (error) {
     console.error("Error creating meeting:", error);
-    res.status(500).json({ message: "Internal Server Error" });
+    res.status(500).json({
+      message: "Internal Server Error",
+      error: error.message,
+    });
   }
 });
 
